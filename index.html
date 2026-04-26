@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>マルチカウントダウンタイマー</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root {
+      --bg: #050509;
+      --bg-elevated: #11131a;
+      --accent: #3ea6ff;
+      --accent-soft: rgba(62,166,255,0.15);
+      --danger: #ff4b5c;
+      --text: #f5f5f7;
+      --text-sub: #a0a4b8;
+      --border: #262938;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-soft: 0 18px 45px rgba(0,0,0,0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Helvetica Neue", sans-serif;
+      background: radial-gradient(circle at top, #15182a 0, #050509 55%, #000 100%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      padding: 16px 14px 24px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      letter-spacing: 0.04em;
+      margin: 0;
+    }
+
+    header span {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+    }
+
+    .card {
+      background: linear-gradient(145deg, #10121b, #050509);
+      border-radius: var(--radius-lg);
+      padding: 14px 12px 12px;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255,255,255,0.02);
+      backdrop-filter: blur(18px);
+    }
+
+    .preset-title {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      margin: 0 0 8px 2px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .preset-btn {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at top, #1b1f30 0, #0a0c14 60%, #050509 100%);
+      color: var(--text);
+      font-size: 0.8rem;
+      padding: 8px 0;
+      text-align: center;
+      cursor: pointer;
+      outline: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .preset-btn span {
+      position: relative;
+      z-index: 1;
+    }
+
+    .preset-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(62,166,255,0.35), transparent 55%);
+      opacity: 0;
+      transition: opacity 0.18s ease-out;
+    }
+
+    .preset-btn:active::before {
+      opacity: 1;
+    }
+
+    .preset-btn.last-used {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(62,166,255,0.5);
+    }
+
+    .preset-btn small {
+      display: block;
+      font-size: 0.6rem;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+
+    .timers-wrapper {
+      margin-top: 14px;
+    }
+
+    .timers-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .timers-header span {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+    }
+
+    .timers-header small {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+    }
+
+    .timers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .timer-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 10px;
+      border-radius: var(--radius-md);
+      background: radial-gradient(circle at top left, #1a2133 0, #090b12 55%, #050509 100%);
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .timer-indicator {
+      width: 6px;
+      height: 40px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--accent), #7cf5ff);
+      box-shadow: 0 0 12px rgba(62,166,255,0.7);
+    }
+
+    .timer-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .timer-name {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 2px;
+    }
+
+    .timer-name input {
+      flex: 1;
+      border-radius: 999px;
+      border: none;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      background: rgba(0,0,0,0.45);
+      color: var(--text);
+      outline: none;
+    }
+
+    .timer-name input::placeholder {
+      color: var(--text-sub);
+    }
+
+    .timer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
+
+    .timer-remaining {
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+
+    .timer-endtime {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+    }
+
+    .timer-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+
+    .chip {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.4);
+      color: var(--text-sub);
+    }
+
+    .btn-icon {
+      border-radius: 999px;
+      border: none;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: rgba(255,255,255,0.04);
+      color: var(--text-sub);
+    }
+
+    .btn-icon.danger {
+      background: rgba(255,75,92,0.12);
+      color: var(--danger);
+    }
+
+    .btn-icon:active {
+      transform: scale(0.94);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 18px 8px 10px;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+    }
+
+    .empty-state span {
+      display: block;
+      margin-top: 4px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.5);
+      color: var(--text-sub);
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(62,166,255,0.9);
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--text-sub);
+    }
+
+    .footer-note strong {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    @media (max-width: 360px) {
+      .preset-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Countdown Stack</h1>
+      <span>MULTI TIMER</span>
+    </header>
+
+    <div class="card">
+      <p class="preset-title">プリセット</p>
+      <div class="preset-grid" id="presetGrid">
+        <!-- JSで生成 -->
+      </div>
+
+      <div class="timers-wrapper">
+        <div class="timers-header">
+          <span>起動中タイマー</span>
+          <small id="timersCountLabel">0 / 6</small>
+        </div>
+        <div class="timers-list" id="timersList">
+          <div class="empty-state">
+            <div class="badge">
+              <span class="badge-dot"></span>
+              READY
+            </div>
+            <span>上のプリセットをタップしてタイマーを開始</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <span>バックグラウンド中もカウント継続（ブラウザ仕様の範囲内）</span><br />
+      <span>前回使用した時間は <strong>ハイライト</strong> 表示</span>
+    </div>
+  </div>
+
+  <audio id="beepAudio">
+    <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=" type="audio/wav">
+  </audio>
+
+  <script>
+    // ===== 設定 =====
+    const PRESETS = [
+      30 * 60,
+      25 * 60,
+      20 * 60,
+      15 * 60,
+      10 * 60,
+      5 * 60,
+      3 * 60,
+      1 * 60,
+      30
+    ];
+    const MAX_TIMERS = 6;
+    const STORAGE_KEY_LAST_PRESET = "multiTimer_lastPresetSeconds";
+
+    // ===== 状態 =====
+    let timers = [];
+    let timerIdCounter = 1;
+    let lastPresetSeconds = loadLastPreset();
+    let tickIntervalId = null;
+
+    const presetGrid = document.getElementById("presetGrid");
+    const timersList = document.getElementById("timersList");
+    const timersCountLabel = document.getElementById("timersCountLabel");
+    const beepAudio = document.getElementById("beepAudio");
+
+    // ===== 初期化 =====
+    renderPresetButtons();
+    updateTimersUI();
+    startTickLoop();
+
+    // ===== プリセットボタン描画 =====
+    function renderPresetButtons() {
+      presetGrid.innerHTML = "";
+      PRESETS.forEach((sec) => {
+        const btn = document.createElement("button");
+        btn.className = "preset-btn";
+        if (sec === lastPresetSeconds) {
+          btn.classList.add("last-used");
+        }
+        const label = formatPresetLabel(sec);
+        btn.innerHTML = `<span>${label}</span>` +
+          (sec === lastPresetSeconds ? `<small>前回</small>` : "");
+        btn.addEventListener("click", () => handlePresetClick(sec));
+        presetGrid.appendChild(btn);
+      });
+    }
+
+    function formatPresetLabel(sec) {
+      if (sec >= 60) {
+        const m = Math.round(sec / 60);
+        return `${m}分`;
+      }
+      return `${sec}秒`;
+    }
+
+    function handlePresetClick(seconds) {
+      if (timers.length >= MAX_TIMERS) {
+        alert(`同時に起動できるのは最大 ${MAX_TIMERS} 個までです。`);
+        return;
+      }
+      const now = Date.now();
+      const endTime = now + seconds * 1000;
+
+      const timer = {
+        id: timerIdCounter++,
+        durationSeconds: seconds,
+        remainingSeconds: seconds,
+        startTime: now,
+        endTime,
+        name: "",
+        finished: false
+      };
+      timers.push(timer);
+      lastPresetSeconds = seconds;
+      saveLastPreset(seconds);
+      renderPresetButtons();
+      updateTimersUI();
+    }
+
+    // ===== タイマーUI =====
+    function updateTimersUI() {
+      timersCountLabel.textContent = `${timers.length} / ${MAX_TIMERS}`;
+
+      if (timers.length === 0) {
+        timersList.innerHTML = `
+          <div class="empty-state">
+            <div class="badge">
+              <span class="badge-dot"></span>
+              READY
+            </div>
+            <span>上のプリセットをタップしてタイマーを開始</span>
+          </div>
+        `;
+        return;
+      }
+
+      timersList.innerHTML = "";
+      timers.forEach((t) => {
+        const item = document.createElement("div");
+        item.className = "timer-item";
+
+        const indicator = document.createElement("div");
+        indicator.className = "timer-indicator";
+
+        const main = document.createElement("div");
+        main.className = "timer-main";
+
+        const nameRow = document.createElement("div");
+        nameRow.className = "timer-name";
+
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.placeholder = "タイマー名（任意）";
+        nameInput.value = t.name || "";
+        nameInput.addEventListener("input", (e) => {
+          t.name = e.target.value;
+        });
+
+        nameRow.appendChild(nameInput);
+
+        const metaRow = document.createElement("div");
+        metaRow.className = "timer-meta";
+
+        const remainingSpan = document.createElement("div");
+        remainingSpan.className = "timer-remaining";
+        remainingSpan.textContent = formatRemaining(t.remainingSeconds);
+
+        const endSpan = document.createElement("div");
+        endSpan.className = "timer-endtime";
+        endSpan.textContent = `終了予定: ${formatTimeHM(new Date(t.endTime))}`;
+
+        metaRow.appendChild(remainingSpan);
+        metaRow.appendChild(endSpan);
+
+        main.appendChild(nameRow);
+        main.appendChild(metaRow);
+
+        const actions = document.createElement("div");
+        actions.className = "timer-actions";
+
+        const chip = document.createElement("div");
+        chip.className = "chip";
+        chip.textContent = formatPresetLabel(t.durationSeconds);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.className = "btn-icon danger";
+        deleteBtn.innerHTML = "✕";
+        deleteBtn.title = "タイマーを削除";
+        deleteBtn.addEventListener("click", () => {
+          timers = timers.filter((x) => x.id !== t.id);
+          updateTimersUI();
+        });
+
+        actions.appendChild(chip);
+        actions.appendChild(deleteBtn);
+
+        item.appendChild(indicator);
+        item.appendChild(main);
+        item.appendChild(actions);
+
+        timersList.appendChild(item);
+      });
+    }
+
+    function formatRemaining(sec) {
+      if (sec < 0) sec = 0;
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) {
+        return `${pad(h)}:${pad(m)}:${pad(s)}`;
+      }
+      return `${pad(m)}:${pad(s)}`;
+    }
+
+    function pad(n) {
+      return n.toString().padStart(2, "0");
+    }
+
+    function formatTimeHM(date) {
+      const h = date.getHours();
+      const m = date.getMinutes();
+      return `${pad(h)}:${pad(m)}`;
+    }
+
+    // ===== Tickループ =====
+    function startTickLoop() {
+      if (tickIntervalId != null) return;
+      tickIntervalId = setInterval(() => {
+        const now = Date.now();
+        let changed = false;
+
+        timers.forEach((t) => {
+          if (t.finished) return;
+          const remainingMs = t.endTime - now;
+          const newRemaining = Math.ceil(remainingMs / 1000);
+          if (newRemaining !== t.remainingSeconds) {
+            t.remainingSeconds = newRemaining;
+            changed = true;
+          }
+          if (!t.finished && remainingMs <= 0) {
+            t.finished = true;
+            t.remainingSeconds = 0;
+            changed = true;
+            onTimerFinished(t);
+          }
+        });
+
+        if (changed) {
+          updateTimersUI();
+        }
+      }, 1000);
+    }
+
+    function onTimerFinished(timer) {
+      try {
+        beepAudio.currentTime = 0;
+        beepAudio.play().catch(() => {});
+      } catch (e) {}
+
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+
+      // ここで将来的にNotification APIなども追加可能
+    }
+
+    // ===== LocalStorage =====
+    function loadLastPreset() {
+      try {
+        const v = localStorage.getItem(STORAGE_KEY_LAST_PRESET);
+        if (!v) return null;
+        const n = Number(v);
+        if (!Number.isFinite(n)) return null;
+        return n;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveLastPreset(sec) {
+      try {
+        localStorage.setItem(STORAGE_KEY_LAST_PRESET, String(sec));
+      } catch {}
+    }
+  </script>
+</body>
+</html>
